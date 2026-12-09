@@ -285,7 +285,7 @@ dart run tool/mutation_campaign.dart   # mutation kill score (100%, 137/137 appl
 - Security tier policy tests (21 tests)
 - P2P pairing protocol tests (state machine, PSK derivation)
 - Lookalike domain detection tests
-- Fuzzing (vault, grammar, sync protocol, TOTP import, parsers, enforcer) — 0 crashes, 0 timeouts
+- Fuzzing (vault, grammar, sync protocol, TOTP import, parsers, enforcer) - 0 crashes, 0 timeouts
 - Differential testing against reference implementations (HKDF, HMAC, TOTP, Argon2id)
 
 > **Full registry:** See [`TESTING.md`](TESTING.md) for the complete list of
