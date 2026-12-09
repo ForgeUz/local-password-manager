@@ -20,7 +20,7 @@ import 'dart:io';
 
 class Mutation {
   final String id;
-  final String group;     // logical grouping for the report
+  final String group; // logical grouping for the report
   final String invariant; // short description of the invariant being tested
   final String file;
   final String search;
@@ -50,16 +50,20 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'vault_crypto_v4',
     invariant: 'header-MAC uses VRK + correct nonce',
     file: 'lib/src/crypto/v4/vault_crypto_v4.dart',
-    search: 'final outerTag = AesGcm.encrypt(vrk, nonce, headerBytes, Uint8List(0));',
-    replace: 'final outerTag = AesGcm.encrypt(vrk, Uint8List(12), headerBytes, Uint8List(0)); // MUTATION: wrong nonce',
+    search:
+        'final outerTag = AesGcm.encrypt(vrk, nonce, headerBytes, Uint8List(0));',
+    replace:
+        'final outerTag = AesGcm.encrypt(vrk, Uint8List(12), headerBytes, Uint8List(0)); // MUTATION: wrong nonce',
   ),
   Mutation(
     id: 'M02',
     group: 'vault_crypto_v4',
     invariant: 'header-MAC uses header as AAD (tamper detect)',
     file: 'lib/src/crypto/v4/vault_crypto_v4.dart',
-    search: 'final outerTag = AesGcm.encrypt(vrk, nonce, headerBytes, Uint8List(0));',
-    replace: 'final outerTag = AesGcm.encrypt(vrk, nonce, Uint8List(0), Uint8List(0)); // MUTATION: no AAD',
+    search:
+        'final outerTag = AesGcm.encrypt(vrk, nonce, headerBytes, Uint8List(0));',
+    replace:
+        'final outerTag = AesGcm.encrypt(vrk, nonce, Uint8List(0), Uint8List(0)); // MUTATION: no AAD',
   ),
   Mutation(
     id: 'M03',
@@ -74,7 +78,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'vault_crypto_v4',
     invariant: 'blob minimum length check',
     file: 'lib/src/crypto/v4/vault_crypto_v4.dart',
-    search: 'if (blob.length < V4Constants.fixedHeaderSize + V4Constants.tagSize) {\n      throw CorruptBlobError();\n    }',
+    search:
+        'if (blob.length < V4Constants.fixedHeaderSize + V4Constants.tagSize) {\n      throw CorruptBlobError();\n    }',
     replace: '// MUTATION: removed minimum length check',
   ),
   Mutation(
@@ -107,14 +112,16 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'per-entry nonce is fresh (not reused)',
     file: 'lib/src/crypto/v4/vault_crypto_v4.dart',
     search: 'final entryNonce = _randomBytes(V4Constants.nonceSize);',
-    replace: 'final entryNonce = Uint8List(V4Constants.nonceSize); // MUTATION: zero nonce',
+    replace:
+        'final entryNonce = Uint8List(V4Constants.nonceSize); // MUTATION: zero nonce',
   ),
   Mutation(
     id: 'M09',
     group: 'vault_crypto_v4',
     invariant: 'wrong MP fails at outer tag (not partial decrypt)',
     file: 'lib/src/crypto/v4/vault_crypto_v4.dart',
-    search: 'decryptToEntries(blob, vrkBuf.readBytes());',
+    search:
+        '// Verify outer tag; wrong VRK fails here.\n    final headerBytes = blob.sublist(0, _headerLength(header));\n    final tag = blob.sublist(blob.length - V4Constants.tagSize);\n    Uint8List decrypted;\n    try {\n      decrypted = AesGcm.decrypt(vrk, header.nonce, headerBytes, tag);\n    } catch (_) {\n      throw DecryptionFailedError();\n    }\n    if (decrypted.isNotEmpty) throw DecryptionFailedError();',
     replace: '// MUTATION: outer tag verify skipped',
   ),
   Mutation(
@@ -122,8 +129,10 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'vault_crypto_v4',
     invariant: 'changeMasterPassword verifies old MP before rewrite',
     file: 'lib/src/crypto/v4/vault_crypto_v4.dart',
-    search: 'final entries = decryptToEntries(blob, oldVrk); // throws if old MP wrong',
-    replace: 'final entries = <V4VaultEntry>[]; // MUTATION: old MP not verified',
+    search:
+        'final entries =\n            decryptToEntries(blob, oldVrk); // throws if old MP wrong',
+    replace:
+        'final entries = <V4VaultEntry>[]; // MUTATION: old MP not verified',
   ),
   Mutation(
     id: 'M11',
@@ -131,7 +140,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'duress unlocks slot 2 (not slot 1)',
     file: 'lib/src/crypto/v4/vault_crypto_v4.dart',
     search: 'return _decryptSession(slot2, slot2Header, vrkDuress);',
-    replace: 'return _decryptSession(blob, header, vrkDuress); // MUTATION: duress opens primary',
+    replace:
+        'return _decryptSession(blob, header, vrkDuress); // MUTATION: duress opens primary',
   ),
   Mutation(
     id: 'M12',
@@ -147,15 +157,18 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'atomic MP change preserves salt (deniability survives)',
     file: 'lib/src/crypto/v4/vault_crypto_v4.dart',
     search: 'final salt = header.salt;',
-    replace: 'final salt = _randomBytes(V4Constants.saltSize); // MUTATION: salt changed',
+    replace:
+        'final salt = _randomBytes(V4Constants.saltSize); // MUTATION: salt changed',
   ),
   Mutation(
     id: 'M14',
     group: 'vault_crypto_v4',
     invariant: 'unlockSession re-derives from header salt',
     file: 'lib/src/crypto/v4/vault_crypto_v4.dart',
-    search: 'final mk = await Argon2id.derive(\n      mp.readBytes(),\n      header.salt,',
-    replace: 'final mk = await Argon2id.derive(\n      mp.readBytes(),\n      Uint8List(V4Constants.saltSize), // MUTATION: ignores header salt',
+    search:
+        '    final mk = Argon2id.derive(\n      mp.readBytes(),\n      header.salt,\n      memory: header.kdfMemory,\n      iterations: header.kdfIterations,\n      parallelism: header.kdfParallelism,\n    );\n\n    try {\n      final vrk = KeyHierarchy.deriveVrk(mk, totpBytes: totpBytes);',
+    replace:
+        '    final mk = Argon2id.derive(\n      mp.readBytes(),\n      Uint8List(V4Constants.saltSize), // MUTATION: ignores header salt\n      memory: header.kdfMemory,\n      iterations: header.kdfIterations,\n      parallelism: header.kdfParallelism,\n    );\n\n    try {\n      final vrk = KeyHierarchy.deriveVrk(mk, totpBytes: totpBytes);',
   ),
   Mutation(
     id: 'M15',
@@ -183,14 +196,16 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'wrapDek uses fresh nonce',
     file: 'lib/src/crypto/v4/key_hierarchy.dart',
     search: 'final nonce = _freshNonce();',
-    replace: 'final nonce = Uint8List(_nonceSize); // MUTATION: fixed zero nonce',
+    replace:
+        'final nonce = Uint8List(_nonceSize); // MUTATION: fixed zero nonce',
   ),
   Mutation(
     id: 'M18',
     group: 'key_hierarchy',
     invariant: 'unwrapDek bounds-checks input',
     file: 'lib/src/crypto/v4/key_hierarchy.dart',
-    search: "if (wrapped.length < _nonceSize + 16) throw StateError('wrapped DEK too short');",
+    search:
+        'if (wrapped.length < _nonceSize + 16) {\n      throw StateError(\'wrapped DEK too short\');\n    }',
     replace: '// MUTATION: bounds check removed',
   ),
   Mutation(
@@ -206,8 +221,10 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'key_hierarchy',
     invariant: 'TOTP bytes folded into VRK derivation',
     file: 'lib/src/crypto/v4/key_hierarchy.dart',
-    search: 'final ikm = Uint8List(mk.length + totpBytes.length);\n    ikm.setRange(0, mk.length, mk);\n    ikm.setRange(mk.length, ikm.length, totpBytes);\n    \n    final result = Hkdf.derive(ikm, salt, _vrkInfo, V4Constants.keySize);',
-    replace: '// MUTATION: TOTP ignored\n    final result = Hkdf.derive(mk, salt, _vrkInfo, V4Constants.keySize);',
+    search:
+        'final ikm = Uint8List(mk.length + totpBytes.length);\n    ikm.setRange(0, mk.length, mk);\n    ikm.setRange(mk.length, ikm.length, totpBytes);\n\n    final result = Hkdf.derive(ikm, salt, _vrkInfo, V4Constants.keySize);',
+    replace:
+        '// MUTATION: TOTP ignored\n    final result = Hkdf.derive(mk, salt, _vrkInfo, V4Constants.keySize);',
   ),
 
   // ----------------------------------------------------------
@@ -226,7 +243,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'header',
     invariant: 'reject wrong format version',
     file: 'lib/src/crypto/v4/header.dart',
-    search: 'if (ver != V4Constants.formatVersion) throw UnsupportedFormatError();',
+    search:
+        'if (ver != V4Constants.formatVersion) throw UnsupportedFormatError();',
     replace: '// MUTATION: version not checked',
   ),
   Mutation(
@@ -234,7 +252,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'header',
     invariant: 'vaultCount must be 2 (deniability)',
     file: 'lib/src/crypto/v4/header.dart',
-    search: "if (vaultCount != V4Constants.vaultCount) {\n      throw CorruptBlobError('Invalid vault count: expected \${V4Constants.vaultCount}, got \$vaultCount');\n    }",
+    search:
+        'if (vaultCount != V4Constants.vaultCount) {\n      throw CorruptBlobError(\n          \'Invalid vault count: expected \${V4Constants.vaultCount}, got \$vaultCount\');\n    }',
     replace: '// MUTATION: vaultCount not checked',
   ),
   Mutation(
@@ -242,7 +261,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'header',
     invariant: 'DEK length sanity check (max 1024)',
     file: 'lib/src/crypto/v4/header.dart',
-    search: "if (dekLen > 1024) throw CorruptBlobError('DEK length unreasonably large');",
+    search:
+        "if (dekLen > 1024) throw CorruptBlobError('DEK length unreasonably large');",
     replace: '// MUTATION: dekLen sanity removed',
   ),
   Mutation(
@@ -250,7 +270,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'header',
     invariant: 'ciphertext length sanity check (max 1MB)',
     file: 'lib/src/crypto/v4/header.dart',
-    search: "if (ctLen > 1024 * 1024) throw CorruptBlobError('Ciphertext too large');",
+    search:
+        "if (ctLen > 1024 * 1024) throw CorruptBlobError('Ciphertext too large');",
     replace: '// MUTATION: ctLen sanity removed',
   ),
   Mutation(
@@ -259,14 +280,16 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'fields read as big-endian',
     file: 'lib/src/crypto/v4/header.dart',
     search: 'final dekLen = bd.getUint16(p, Endian.big);',
-    replace: 'final dekLen = bd.getUint16(p, Endian.little); // MUTATION: wrong endianness',
+    replace:
+        'final dekLen = bd.getUint16(p, Endian.little); // MUTATION: wrong endianness',
   ),
   Mutation(
     id: 'M27',
     group: 'header',
     invariant: 'bounds check prevents buffer overflow',
     file: 'lib/src/crypto/v4/header.dart',
-    search: 'void checkBounds(int needed) {\n      if (p + needed > bytes.length) {\n        throw CorruptBlobError(\'Record extends beyond blob boundary\');\n      }\n    }',
+    search:
+        'void checkBounds(int needed) {\n      if (p + needed > bytes.length) {\n        throw CorruptBlobError(\'Record extends beyond blob boundary\');\n      }\n    }',
     replace: 'void checkBounds(int needed) { /* MUTATION: no-op */ }',
   ),
   Mutation(
@@ -274,7 +297,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'header',
     invariant: 'tag count sanity check (max 100)',
     file: 'lib/src/crypto/v4/header.dart',
-    search: "if (tagCount > 100) throw CorruptBlobError('Too many search tags');",
+    search:
+        "if (tagCount > 100) throw CorruptBlobError('Too many search tags');",
     replace: '// MUTATION: tagCount sanity removed',
   ),
 
@@ -286,7 +310,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'padding',
     invariant: 'unpad bounds-checks embedded length',
     file: 'lib/src/crypto/padding.dart',
-    search: "if (length < 0 || length > padded.length - 4) {\n        throw StateError('Invalid embedded length');\n      }",
+    search:
+        "if (length < 0 || length > padded.length - 4) {\n        throw StateError('Invalid embedded length');\n      }",
     replace: '// MUTATION: embedded length not checked',
   ),
   Mutation(
@@ -302,8 +327,10 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'padding',
     invariant: 'pad fills with CSPRNG bytes',
     file: 'lib/src/crypto/padding.dart',
-    search: 'final randBytes = Uint8List.fromList(List.generate(padLen, (_) => random.nextInt(256)));',
-    replace: 'final randBytes = Uint8List(padLen); // MUTATION: zero padding (distinguishable)',
+    search:
+        'final randBytes =\n        Uint8List.fromList(List.generate(padLen, (_) => random.nextInt(256)));',
+    replace:
+        'final randBytes = Uint8List(padLen); // MUTATION: zero padding (distinguishable)',
   ),
   Mutation(
     id: 'M32',
@@ -322,7 +349,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'second_factor',
     invariant: 'rate-limit: 3 wrong attempts locks',
     file: 'lib/src/crypto/v4/second_factor.dart',
-    search: 'if (attempts >= _maxAttempts) throw BackupCodeError(); // rate-limited',
+    search:
+        'if (attempts >= _maxAttempts) throw BackupCodeError(); // rate-limited',
     replace: '// MUTATION: rate-limit disabled',
   ),
   Mutation(
@@ -339,7 +367,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'constant-time comparison prevents timing oracle',
     file: 'lib/src/crypto/v4/second_factor.dart',
     search: 'if (ConstantTime.equals(candidate, h)) {',
-    replace: 'if (_listEquals(candidate, h)) { // MUTATION: variable-time compare\n        // helper: bool _listEquals(Uint8List a, Uint8List b) => a.length == b.length && a.every((e) => b.contains(e));',
+    replace:
+        'if (_listEquals(candidate, h)) { // MUTATION: variable-time compare\n        // helper: bool _listEquals(Uint8List a, Uint8List b) => a.length == b.length && a.every((e) => b.contains(e));',
   ),
   Mutation(
     id: 'M36',
@@ -347,7 +376,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'wrong code increments attempt counter',
     file: 'lib/src/crypto/v4/second_factor.dart',
     search: 'updated[_nonceSize + _lenSize + len + _saltSize] = attempts + 1;',
-    replace: 'updated[_nonceSize + _lenSize + len + _saltSize] = attempts; // MUTATION: counter not incremented',
+    replace:
+        'updated[_nonceSize + _lenSize + len + _saltSize] = attempts; // MUTATION: counter not incremented',
   ),
   Mutation(
     id: 'M37',
@@ -363,7 +393,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'backup code hash uses dedicated salt',
     file: 'lib/src/crypto/v4/second_factor.dart',
     search: 'final candidate = _hashCode(code, salt);',
-    replace: 'final candidate = _hashCode(code, Uint8List(_saltSize)); // MUTATION: empty salt',
+    replace:
+        'final candidate = _hashCode(code, Uint8List(_saltSize)); // MUTATION: empty salt',
   ),
 
   // ----------------------------------------------------------
@@ -375,14 +406,16 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'duress derivation uses distinct info string',
     file: 'lib/src/crypto/v4/duress.dart',
     search: "static const String _vrkDuressInfo = 'GENESIS-VRK-DURESS';",
-    replace: "static const String _vrkDuressInfo = 'GENESIS-VRK-v4'; // MUTATION: collides with primary",
+    replace:
+        "static const String _vrkDuressInfo = 'GENESIS-VRK-v4'; // MUTATION: collides with primary",
   ),
   Mutation(
     id: 'M40',
     group: 'duress',
     invariant: 'duress VRK is derived (not copied)',
     file: 'lib/src/crypto/v4/duress.dart',
-    search: 'return Hkdf.derive(mkDuress, salt, _vrkDuressInfo, V4Constants.keySize);',
+    search:
+        'return Hkdf.derive(mkDuress, salt, _vrkDuressInfo, V4Constants.keySize);',
     replace: 'return mkDuress; // MUTATION: MK used directly as VRK',
   ),
 
@@ -411,14 +444,15 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'padding tags use CSPRNG',
     file: 'lib/src/crypto/v4/search_tag.dart',
     search: 'final r = Random.secure();',
-    replace: 'final r = Random(1337); // MUTATION: deterministic padding (fingerprintable)',
+    replace:
+        'final r = Random(1337); // MUTATION: deterministic padding (fingerprintable)',
   ),
   Mutation(
     id: 'M44',
     group: 'search_tag',
     invariant: 'domain normalization strips www.',
     file: 'lib/src/crypto/v4/search_tag.dart',
-    search: "if (d.startsWith('www.')) d = d.substring(4);",
+    search: 'if (d.startsWith(\'www.\')) {\n      d = d.substring(4);\n    }',
     replace: '// MUTATION: www. not stripped',
   ),
   Mutation(
@@ -438,7 +472,7 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'argon2id',
     invariant: 'MK output zeroed before free',
     file: 'lib/src/crypto/native/argon2id.dart',
-    search: 'memzero(out.cast<Void>(), _HASHBYTES);      // Master key',
+    search: 'memzero(out.cast<Void>(), _HASHBYTES); // Master key',
     replace: '// MUTATION: MK output not zeroed',
   ),
   Mutation(
@@ -474,7 +508,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'aes_gcm',
     invariant: 'AES-NI availability check (fail-closed)',
     file: 'lib/src/crypto/native/aes_gcm.dart',
-    search: "if (isAvailable == 0) {\n      throw StateError('AES-GCM hardware acceleration (AES-NI) not available on this CPU. '\n          'Failing closed for security. Use ChaCha20-Poly1305 instead.');\n    }",
+    search:
+        'if (isAvailable == 0) {\n      throw StateError(\n          \'AES-GCM hardware acceleration (AES-NI) not available on this CPU. \'\n          \'Failing closed for security. Use ChaCha20-Poly1305 instead.\');\n    }',
     replace: '// MUTATION: AES-NI not required',
   ),
 
@@ -519,14 +554,16 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'unwrapDek splits nonce from ciphertext',
     file: 'lib/src/crypto/v4/key_hierarchy.dart',
     search: 'final nonce = wrapped.sublist(0, _nonceSize);',
-    replace: 'final nonce = Uint8List(_nonceSize); // MUTATION: wrong nonce slice',
+    replace:
+        'final nonce = Uint8List(_nonceSize); // MUTATION: wrong nonce slice',
   ),
   Mutation(
     id: 'M55',
     group: 'key_hierarchy',
     invariant: 'generateDek uses CSPRNG (not deterministic)',
     file: 'lib/src/crypto/v4/key_hierarchy.dart',
-    search: 'final random = Random.secure();\n    return Uint8List.fromList(List.generate(V4Constants.keySize, (_) => random.nextInt(256)));',
+    search:
+        'final random = Random.secure();\n    return Uint8List.fromList(\n        List.generate(V4Constants.keySize, (_) => random.nextInt(256)));',
     replace: 'return Uint8List(V4Constants.keySize); // MUTATION: zero DEK',
   ),
   Mutation(
@@ -535,7 +572,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'deriveVrk uses empty salt (deterministic)',
     file: 'lib/src/crypto/v4/key_hierarchy.dart',
     search: 'final salt = Uint8List(32); // empty salt -> zeros (HKDF extract)',
-    replace: 'final salt = Uint8List.fromList(List.generate(32, (_) => 0x42)); // MUTATION: fixed salt',
+    replace:
+        'final salt = Uint8List.fromList(List.generate(32, (_) => 0x42)); // MUTATION: fixed salt',
   ),
 
   // ----------------------------------------------------------
@@ -607,7 +645,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'pad copies data at offset 4',
     file: 'lib/src/crypto/padding.dart',
     search: 'result.setRange(4, 4 + data.length, data);',
-    replace: 'result.setRange(0, data.length, data); // MUTATION: data at wrong offset',
+    replace:
+        'result.setRange(0, data.length, data); // MUTATION: data at wrong offset',
   ),
   Mutation(
     id: 'M65',
@@ -626,8 +665,10 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'search_tag',
     invariant: 'tagFor normalizes input before HMAC',
     file: 'lib/src/crypto/v4/search_tag.dart',
-    search: 'final normalized = _normalize(input);\n    return HmacSha256.compute(searchKey, Uint8List.fromList(utf8.encode(normalized)));',
-    replace: 'return HmacSha256.compute(searchKey, Uint8List.fromList(utf8.encode(input))); // MUTATION: no normalize',
+    search:
+        'final normalized = _normalize(input);\n    return HmacSha256.compute(\n        searchKey, Uint8List.fromList(utf8.encode(normalized)));',
+    replace:
+        'return HmacSha256.compute(searchKey, Uint8List.fromList(utf8.encode(input))); // MUTATION: no normalize',
   ),
   Mutation(
     id: 'M67',
@@ -635,22 +676,26 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'prefix tags start at length 3',
     file: 'lib/src/crypto/v4/search_tag.dart',
     search: 'for (var len = 3; len <= normalized.length; len++) {',
-    replace: 'for (var len = 1; len <= normalized.length; len++) { // MUTATION: prefix from len 1',
+    replace:
+        'for (var len = 1; len <= normalized.length; len++) { // MUTATION: prefix from len 1',
   ),
   Mutation(
     id: 'M68',
     group: 'search_tag',
     invariant: 'normalize strips scheme (https)',
     file: 'lib/src/crypto/v4/search_tag.dart',
-    search: "if (d.startsWith('https://')) d = d.substring(8);",
-    replace: '// MUTATION: https scheme not stripped',
+    search:
+        'if (d.startsWith(\'https://\')) {\n      d = d.substring(8);\n    } else if',
+    replace:
+        'if (false) {\n      d = d.substring(8); // MUTATION: https scheme not stripped\n    } else if',
   ),
   Mutation(
     id: 'M69',
     group: 'search_tag',
     invariant: 'normalize strips trailing slash/path',
     file: 'lib/src/crypto/v4/search_tag.dart',
-    search: "final slashIndex = d.indexOf('/');\n    if (slashIndex != -1) d = d.substring(0, slashIndex);",
+    search:
+        "final slashIndex = d.indexOf('/');\n    if (slashIndex != -1) d = d.substring(0, slashIndex);",
     replace: '// MUTATION: path not stripped',
   ),
 
@@ -663,15 +708,18 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'duress uses empty salt (deterministic)',
     file: 'lib/src/crypto/v4/duress.dart',
     search: 'final salt = Uint8List(32);',
-    replace: 'final salt = Uint8List.fromList(List.generate(32, (_) => 0x99)); // MUTATION: fixed salt',
+    replace:
+        'final salt = Uint8List.fromList(List.generate(32, (_) => 0x99)); // MUTATION: fixed salt',
   ),
   Mutation(
     id: 'M71',
     group: 'duress',
     invariant: 'duress VRK is keySize bytes',
     file: 'lib/src/crypto/v4/duress.dart',
-    search: 'return Hkdf.derive(mkDuress, salt, _vrkDuressInfo, V4Constants.keySize);',
-    replace: 'return Hkdf.derive(mkDuress, salt, _vrkDuressInfo, 16); // MUTATION: wrong output length',
+    search:
+        'return Hkdf.derive(mkDuress, salt, _vrkDuressInfo, V4Constants.keySize);',
+    replace:
+        'return Hkdf.derive(mkDuress, salt, _vrkDuressInfo, 16); // MUTATION: wrong output length',
   ),
 
   // ----------------------------------------------------------
@@ -690,8 +738,10 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'constant_time',
     invariant: 'equals uses sodium_compare (constant-time)',
     file: 'lib/src/crypto/native/constant_time.dart',
-    search: "return sodiumCompare(pa.cast<Void>(), pb.cast<Void>(), a.length) == 0;",
-    replace: 'return _varTimeEquals(a, b); // MUTATION: variable-time compare\n  // helper: bool _varTimeEquals(Uint8List a, Uint8List b) => a.length == b.length && a.every((e) => b.contains(e));',
+    search:
+        "return sodiumCompare(pa.cast<Void>(), pb.cast<Void>(), a.length) == 0;",
+    replace:
+        'return _varTimeEquals(a, b); // MUTATION: variable-time compare\n  // helper: bool _varTimeEquals(Uint8List a, Uint8List b) => a.length == b.length && a.every((e) => b.contains(e));',
   ),
 
   // ----------------------------------------------------------
@@ -702,7 +752,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'hmac_sha256',
     invariant: 'HMAC key must be 32 bytes',
     file: 'lib/src/crypto/native/hmac_sha256.dart',
-    search: "if (key.length != _KEYBYTES) throw StateError('HMAC key must be 32 bytes');",
+    search:
+        "if (key.length != _KEYBYTES) throw StateError('HMAC key must be 32 bytes');",
     replace: '// MUTATION: key length not enforced',
   ),
   Mutation(
@@ -731,7 +782,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'SHA-256 output is 32 bytes',
     file: 'lib/src/crypto/native/sha256.dart',
     search: 'return Uint8List.fromList(out.asTypedList(_BYTES));',
-    replace: 'return Uint8List.fromList(out.asTypedList(16)); // MUTATION: truncated output',
+    replace:
+        'return Uint8List.fromList(out.asTypedList(16)); // MUTATION: truncated output',
   ),
 
   // ----------------------------------------------------------
@@ -770,7 +822,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'native_noise',
     invariant: 'decryptFromSelf rejects short ciphertext',
     file: 'lib/src/sync/native_noise.dart',
-    search: "if (ct.length < _ABYTES) throw StateError('crypto_box ciphertext too short');",
+    search:
+        'if (ct.length < _ABYTES) {\n      throw StateError(\'crypto_box ciphertext too short\');\n    }',
     replace: '// MUTATION: short ciphertext not rejected',
   ),
 
@@ -818,7 +871,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'vector_clock',
     invariant: 'dominates returns false if other ahead anywhere',
     file: 'lib/src/sync/vector_clock.dart',
-    search: 'if (l < r) return false; // other is ahead somewhere -> we don\'t dominate',
+    search:
+        'if (l < r) return false; // other is ahead somewhere -> we don\'t dominate',
     replace: '// MUTATION: other-ahead not detected',
   ),
   Mutation(
@@ -827,7 +881,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'decideAgainst detects conflict (neither dominates)',
     file: 'lib/src/sync/vector_clock.dart',
     search: 'return SyncFlag.conflict;',
-    replace: 'return SyncFlag.localWins; // MUTATION: conflict misreported as local win',
+    replace:
+        'return SyncFlag.localWins; // MUTATION: conflict misreported as local win',
   ),
 
   // ----------------------------------------------------------
@@ -839,15 +894,18 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'conflict archives the remote (losing) version',
     file: 'lib/src/sync/conflict_resolver.dart',
     search: 'await file.writeAsBytes(remoteBytes, flush: true);',
-    replace: 'await file.writeAsBytes(localBytes, flush: true); // MUTATION: archives local instead',
+    replace:
+        'await file.writeAsBytes(localBytes, flush: true); // MUTATION: archives local instead',
   ),
   Mutation(
     id: 'M89',
     group: 'conflict_resolver',
     invariant: 'localWins does not archive',
     file: 'lib/src/sync/conflict_resolver.dart',
-    search: 'case SyncFlag.localWins:\n        return ConflictOutcome(archived: false, decision: SyncFlag.localWins);',
-    replace: 'case SyncFlag.localWins:\n        return ConflictOutcome(archived: true, decision: SyncFlag.localWins); // MUTATION: local win archived',
+    search:
+        'case SyncFlag.localWins:\n        return ConflictOutcome(archived: false, decision: SyncFlag.localWins);',
+    replace:
+        'case SyncFlag.localWins:\n        return ConflictOutcome(archived: true, decision: SyncFlag.localWins); // MUTATION: local win archived',
   ),
   Mutation(
     id: 'M90',
@@ -855,7 +913,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'conflict outcome marks archived=true',
     file: 'lib/src/sync/conflict_resolver.dart',
     search: 'archived: true,\n          decision: SyncFlag.conflict,',
-    replace: 'archived: false,\n          decision: SyncFlag.conflict, // MUTATION: conflict not marked archived',
+    replace:
+        'archived: false,\n          decision: SyncFlag.conflict, // MUTATION: conflict not marked archived',
   ),
 
   // ----------------------------------------------------------
@@ -866,8 +925,10 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'vault_crypto_v4',
     invariant: 'outer GCM decrypt verifies tag (wrong key fails)',
     file: 'lib/src/crypto/v4/vault_crypto_v4.dart',
-    search: 'final outerTag = AesGcm.encrypt(vrk, nonce, headerBytes, Uint8List(0));',
-    replace: 'final outerTag = AesGcm.encrypt(vrk, nonce, headerBytes, Uint8List(1)); // MUTATION: non-empty plaintext',
+    search:
+        'final outerTag = AesGcm.encrypt(vrk, nonce, headerBytes, Uint8List(0));',
+    replace:
+        'final outerTag = AesGcm.encrypt(vrk, nonce, headerBytes, Uint8List(1)); // MUTATION: non-empty plaintext',
   ),
   Mutation(
     id: 'M92',
@@ -911,7 +972,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'backup code hash uses dedicated salt',
     file: 'lib/src/crypto/v4/second_factor.dart',
     search: 'final candidate = _hashCode(code, salt);',
-    replace: 'final candidate = _hashCode(code, Uint8List(_saltSize)); // MUTATION: empty salt',
+    replace:
+        'final candidate = _hashCode(code, Uint8List(_saltSize)); // MUTATION: empty salt',
   ),
   Mutation(
     id: 'M97',
@@ -919,7 +981,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'wrong code increments attempt counter',
     file: 'lib/src/crypto/v4/second_factor.dart',
     search: 'updated[_nonceSize + _lenSize + len + _saltSize] = attempts + 1;',
-    replace: 'updated[_nonceSize + _lenSize + len + _saltSize] = attempts; // MUTATION: counter not incremented',
+    replace:
+        'updated[_nonceSize + _lenSize + len + _saltSize] = attempts; // MUTATION: counter not incremented',
   ),
   Mutation(
     id: 'M98',
@@ -947,7 +1010,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'HKDF expand output length matches request',
     file: 'lib/src/crypto/native/hkdf.dart',
     search: 'final out = Uint8List(outLen);',
-    replace: 'final out = Uint8List(outLen - 1); // MUTATION: wrong output length',
+    replace:
+        'final out = Uint8List(outLen - 1); // MUTATION: wrong output length',
   ),
 
   // ============================================================
@@ -963,15 +1027,18 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'tier_autofill_enforcer',
     invariant: 'Critical tier NEVER autofills',
     file: 'lib/src/autofill/tier_autofill_enforcer.dart',
-    search: "case SecurityTier.critical:\n        // Critical: NEVER autofill. User must type manually.\n        return const BlockManualOnly(",
-    replace: "case SecurityTier.critical:\n        return const FillImmediately(); // MUTATION: critical autofills",
+    search:
+        "case SecurityTier.critical:\n        // Critical: NEVER autofill. User must type manually.\n        return const BlockManualOnly(",
+    replace:
+        "case SecurityTier.critical:\n        return const FillImmediately(); // MUTATION: critical autofills",
   ),
   Mutation(
     id: 'M102',
     group: 'tier_autofill_enforcer',
     invariant: 'Lookalike domain HARD STOPS before tier check',
     file: 'lib/src/autofill/tier_autofill_enforcer.dart',
-    search: 'final lookalikeReason = _detectLookalike(\n      request.entryDomain,\n      request.requestedDomain,\n    );\n    if (lookalikeReason != null) {',
+    search:
+        'final lookalikeReason = _detectLookalike(\n      request.entryDomain,\n      request.requestedDomain,\n    );\n    if (lookalikeReason != null) {',
     replace: '// MUTATION: lookalike skipped\n    if (false) {',
   ),
   Mutation(
@@ -979,16 +1046,20 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'tier_autofill_enforcer',
     invariant: 'Domain mismatch blocks autofill',
     file: 'lib/src/autofill/tier_autofill_enforcer.dart',
-    search: 'if (!_domainsMatch(request.entryDomain, request.requestedDomain)) {\n      return BlockDomainMismatch(',
-    replace: '// MUTATION: domain match not enforced\n    if (false) {\n      return BlockDomainMismatch(',
+    search:
+        'if (!_domainsMatch(request.entryDomain, request.requestedDomain)) {\n      return BlockDomainMismatch(',
+    replace:
+        '// MUTATION: domain match not enforced\n    if (false) {\n      return BlockDomainMismatch(',
   ),
   Mutation(
     id: 'M104',
     group: 'tier_autofill_enforcer',
     invariant: 'Sensitive tier adds 5s delay',
     file: 'lib/src/autofill/tier_autofill_enforcer.dart',
-    search: 'final delay = TierPolicy.autofillDelay(SecurityTier.sensitive);\n        return FillAfterReauth(delaySeconds: delay.inSeconds);',
-    replace: 'return const FillAfterReauth(delaySeconds: 0); // MUTATION: no delay',
+    search:
+        'final delay = TierPolicy.autofillDelay(SecurityTier.sensitive);\n        return FillAfterReauth(delaySeconds: delay.inSeconds);',
+    replace:
+        'return const FillAfterReauth(delaySeconds: 0); // MUTATION: no delay',
   ),
   Mutation(
     id: 'M105',
@@ -1004,7 +1075,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'Edit distance 1 detected as typosquat',
     file: 'lib/src/autofill/tier_autofill_enforcer.dart',
     search: 'if (_editDistance(normExpected, normRequested) == 1) {',
-    replace: 'if (_editDistance(normExpected, normRequested) == 99) { // MUTATION: never triggers',
+    replace:
+        'if (_editDistance(normExpected, normRequested) == 99) { // MUTATION: never triggers',
   ),
   Mutation(
     id: 'M107',
@@ -1019,8 +1091,10 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'tier_autofill_enforcer',
     invariant: 'Subdomain impersonation detected',
     file: 'lib/src/autofill/tier_autofill_enforcer.dart',
-    search: "if (requested.contains('.\$expected.')) {\n      // expected appears mid-domain with different parent -> suspicious\n      return true;\n    }",
-    replace: '// MUTATION: subdomain impersonation ignored\n    if (false) { return true; }',
+    search:
+        "if (requested.contains('.\$expected.')) {\n      // expected appears mid-domain with different parent -> suspicious\n      return true;\n    }",
+    replace:
+        '// MUTATION: subdomain impersonation ignored\n    if (false) { return true; }',
   ),
 
   // ----------------------------------------------------------
@@ -1031,15 +1105,18 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'security_tier',
     invariant: 'Critical tier blocks export',
     file: 'lib/src/security/security_tier.dart',
-    search: 'case SecurityTier.critical:\n        return false;\n    }\n  }\n\n  /// Whether TOTP codes',
-    replace: 'case SecurityTier.critical:\n        return true; // MUTATION: critical exports\n    }\n  }\n\n  /// Whether TOTP codes',
+    search:
+        'case SecurityTier.critical:\n        return false;\n    }\n  }\n\n  /// Whether TOTP codes',
+    replace:
+        'case SecurityTier.critical:\n        return true; // MUTATION: critical exports\n    }\n  }\n\n  /// Whether TOTP codes',
   ),
   Mutation(
     id: 'M110',
     group: 'security_tier',
     invariant: 'Downgrade requires explicit confirmation',
     file: 'lib/src/security/security_tier.dart',
-    search: 'final warning = _downgradeWarning(current, proposed);\n    return TierDowngradeConfirm(',
+    search:
+        'final warning = _downgradeWarning(current, proposed);\n    return TierDowngradeConfirm(',
     replace: 'return TierValid(proposed); // MUTATION: silent downgrade',
   ),
   Mutation(
@@ -1047,8 +1124,10 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'security_tier',
     invariant: 'Critical reveal requires master password',
     file: 'lib/src/security/security_tier.dart',
-    search: 'case SecurityTier.critical:\n        return AuthRequirement.masterPassword;\n    }\n  }\n\n  /// Whether editing',
-    replace: 'case SecurityTier.critical:\n        return AuthRequirement.biometric; // MUTATION: biometric only\n    }\n  }\n\n  /// Whether editing',
+    search:
+        'case SecurityTier.critical:\n        return AuthRequirement.masterPassword;\n    }\n  }\n\n  /// Whether editing',
+    replace:
+        'case SecurityTier.critical:\n        return AuthRequirement.biometric; // MUTATION: biometric only\n    }\n  }\n\n  /// Whether editing',
   ),
   Mutation(
     id: 'M112',
@@ -1063,16 +1142,20 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'security_tier',
     invariant: 'Standard tier allows autofill',
     file: 'lib/src/security/security_tier.dart',
-    search: 'case SecurityTier.standard:\n        return true;\n      case SecurityTier.sensitive:',
-    replace: 'case SecurityTier.standard:\n        return false; // MUTATION: standard blocks\n      case SecurityTier.sensitive:',
+    search:
+        'case SecurityTier.standard:\n        return true;\n      case SecurityTier.sensitive:',
+    replace:
+        'case SecurityTier.standard:\n        return false; // MUTATION: standard blocks\n      case SecurityTier.sensitive:',
   ),
   Mutation(
     id: 'M114',
     group: 'security_tier',
     invariant: 'Critical blocks auto-copy TOTP',
     file: 'lib/src/security/security_tier.dart',
-    search: 'case SecurityTier.critical:\n        return false;\n    }\n  }\n}\n\n/// What authentication',
-    replace: 'case SecurityTier.critical:\n        return true; // MUTATION: critical auto-copies\n    }\n  }\n}\n\n/// What authentication',
+    search:
+        'case SecurityTier.critical:\n        return false;\n    }\n  }\n}\n\n/// What authentication',
+    replace:
+        'case SecurityTier.critical:\n        return true; // MUTATION: critical auto-copies\n    }\n  }\n}\n\n/// What authentication',
   ),
 
   // ----------------------------------------------------------
@@ -1115,8 +1198,10 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'totp_generator',
     invariant: 'Counter encoded big-endian (RFC 4226)',
     file: 'lib/src/totp/totp_generator.dart',
-    search: 'for (int i = 7; i >= 0; i--) {\n      bytes[i] = counter & 0xFF;\n      counter >>= 8;\n    }',
-    replace: 'for (int i = 0; i < 8; i++) {\n      bytes[i] = counter & 0xFF;\n      counter >>= 8;\n    } // MUTATION: little-endian',
+    search:
+        'for (int i = 7; i >= 0; i--) {\n      bytes[i] = counter & 0xFF;\n      counter >>= 8;\n    }',
+    replace:
+        'for (int i = 0; i < 8; i++) {\n      bytes[i] = counter & 0xFF;\n      counter >>= 8;\n    } // MUTATION: little-endian',
   ),
   Mutation(
     id: 'M120',
@@ -1141,10 +1226,12 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
   Mutation(
     id: 'M122',
     group: 'vault_data',
-    invariant: 'VaultEntry parses missing passkeyCredentialId as null (backward compat)',
+    invariant:
+        'VaultEntry parses missing passkeyCredentialId as null (backward compat)',
     file: 'lib/src/vault/vault_data.dart',
     search: "passkeyCredentialId: json['passkeyCredentialId'] as String?,",
-    replace: "passkeyCredentialId: json['passkeyCredentialId'] as String, // MUTATION: throws on null",
+    replace:
+        "passkeyCredentialId: json['passkeyCredentialId'] as String, // MUTATION: throws on null",
   ),
   Mutation(
     id: 'M123',
@@ -1164,7 +1251,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'Challenge generates >= 32 bytes of entropy',
     file: 'lib/src/passkey/passkey_challenge.dart',
     search: 'List.generate(byteLength, (_) => random.nextInt(256)),',
-    replace: 'List.generate(16, (_) => random.nextInt(256)), // MUTATION: weak entropy (16 bytes)',
+    replace:
+        'List.generate(16, (_) => random.nextInt(256)), // MUTATION: weak entropy (16 bytes)',
   ),
   Mutation(
     id: 'M125',
@@ -1191,8 +1279,10 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     group: 'onboarding_core',
     invariant: 'Cannot bypass Doctrine (Zero-Knowledge warning)',
     file: 'lib/src/onboarding/onboarding_core.dart',
-    search: 'if (state is OnboardingDoctrine && intent is AcceptDoctrine) return OnboardingCreateMP();',
-    replace: 'return OnboardingDone(createDecoy: false); // MUTATION: skips MP creation',
+    search:
+        'if (state is OnboardingDoctrine && intent is AcceptDoctrine) {\n    return OnboardingCreateMP();\n  }',
+    replace:
+        'if (state is OnboardingDoctrine && intent is AcceptDoctrine) {\n    return OnboardingDone(createDecoy: false); // MUTATION: skips MP creation\n  }',
   ),
   Mutation(
     id: 'M128',
@@ -1205,10 +1295,13 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
   Mutation(
     id: 'M129',
     group: 'onboarding_core',
-    invariant: 'GoBack from CreateMP wipes MP reference (memory leak prevention)',
+    invariant:
+        'GoBack from CreateMP wipes MP reference (memory leak prevention)',
     file: 'lib/src/onboarding/onboarding_core.dart',
-    search: '      _mp = null;\n    }\n    final newState = _reduce(_state, intent);',
-    replace: '      // MUTATION: reference not cleared\n    }\n    final newState = _reduce(_state, intent);',
+    search:
+        '      _mp = null;\n    }\n    final newState = _reduce(_state, intent);',
+    replace:
+        '      // MUTATION: reference not cleared\n    }\n    final newState = _reduce(_state, intent);',
   ),
 
   // ----------------------------------------------------------
@@ -1228,7 +1321,8 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'Lagrange basis uses GF division (not multiply)',
     file: 'lib/src/security/shamir_kit.dart',
     search: 'final factor = _gfDiv(shares[j].x, denom);',
-    replace: 'final factor = _gfMul(shares[j].x, denom); // MUTATION: Lagrange uses multiply',
+    replace:
+        'final factor = _gfMul(shares[j].x, denom); // MUTATION: Lagrange uses multiply',
   ),
   Mutation(
     id: 'M132',
@@ -1280,12 +1374,10 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
     invariant: 'High posture -> autoLockTimeout = 30 seconds',
     file: 'lib/src/security/adaptive_posture.dart',
     search: 'autoLockTimeout: const Duration(seconds: 30),',
-    replace: 'autoLockTimeout: const Duration(minutes: 5), // MUTATION: timeout too long',
+    replace:
+        'autoLockTimeout: const Duration(minutes: 5), // MUTATION: timeout too long',
   ),
-
 ];
-
-
 
 // ============================================================
 // MAIN
@@ -1296,19 +1388,29 @@ final List<Mutation> ALL_MUTATIONS = <Mutation>[
 void main(List<String> args) async {
   // Parse CLI options
   final quick = args.contains('--quick');
-  final fileFilter = args.contains('--file')
-      ? args[args.indexOf('--file') + 1]
-      : null;
+  final fileFilter =
+      args.contains('--file') ? args[args.indexOf('--file') + 1] : null;
 
   List<Mutation> mutations;
   if (quick) {
     // Quick mode: only the 10 highest-impact crypto-core mutations
-    mutations = ALL_MUTATIONS.where((m) => [
-      'M01', 'M02', 'M04', 'M05', 'M06',
-      'M16', 'M17', 'M21', 'M46', 'M49',
-    ].contains(m.id)).toList();
+    mutations = ALL_MUTATIONS
+        .where((m) => [
+              'M01',
+              'M02',
+              'M04',
+              'M05',
+              'M06',
+              'M16',
+              'M17',
+              'M21',
+              'M46',
+              'M49',
+            ].contains(m.id))
+        .toList();
   } else if (fileFilter != null) {
-    mutations = ALL_MUTATIONS.where((m) => m.file.contains(fileFilter)).toList();
+    mutations =
+        ALL_MUTATIONS.where((m) => m.file.contains(fileFilter)).toList();
   } else {
     mutations = ALL_MUTATIONS;
   }
@@ -1334,13 +1436,15 @@ void main(List<String> args) async {
     await _copyProject(tmp);
     print('Mutation campaign: ${mutations.length} mutations');
     print('Working copy: $tmp');
-    print('Estimated runtime: ${(mutations.length * 50 / 60).toStringAsFixed(1)} min (full)');
+    print(
+        'Estimated runtime: ${(mutations.length * 50 / 60).toStringAsFixed(1)} min (full)');
     print('---');
 
     var killed = 0;
     var survived = 0;
     var skipped = 0;
-    final results = <Mutation, String>{}; // id -> 'killed' | 'SURVIVED' | 'SKIPPED'
+    final results =
+        <Mutation, String>{}; // id -> 'killed' | 'SURVIVED' | 'SKIPPED'
 
     for (var i = 0; i < mutations.length; i++) {
       final m = mutations[i];
@@ -1360,8 +1464,8 @@ void main(List<String> args) async {
 
       await File(path).writeAsString(mutated, flush: true);
 
-      final result = await Process.run('flutter', ['test'],
-          workingDirectory: tmp.path);
+      final result =
+          await Process.run('flutter', ['test'], workingDirectory: tmp.path);
       final caught = result.exitCode != 0;
       results[m] = caught ? 'killed' : 'SURVIVED';
       if (caught) {
@@ -1401,9 +1505,12 @@ void main(List<String> args) async {
 
     print('BY GROUP:');
     for (final entry in byGroup.entries) {
-      final groupKilled = entry.value.where((m) => results[m] == 'killed').length;
-      final groupSurvived = entry.value.where((m) => results[m] == 'SURVIVED').length;
-      final groupSkipped = entry.value.where((m) => results[m] == 'SKIPPED').length;
+      final groupKilled =
+          entry.value.where((m) => results[m] == 'killed').length;
+      final groupSurvived =
+          entry.value.where((m) => results[m] == 'SURVIVED').length;
+      final groupSkipped =
+          entry.value.where((m) => results[m] == 'SKIPPED').length;
       print('  ${entry.key}: $groupKilled/${entry.value.length} killed'
           '${groupSurvived > 0 ? " ($groupSurvived SURVIVED)" : ""}'
           '${groupSkipped > 0 ? " ($groupSkipped skipped)" : ""}');
@@ -1416,7 +1523,8 @@ void main(List<String> args) async {
       for (final m in survivors) {
         print('  ${m.id} [${m.group}] — ${m.invariant}');
         print('      file: ${m.file}');
-        print('      mutation: ${m.search.length > 60 ? '${m.search.substring(0, 60)}…' : m.search}');
+        print(
+            '      mutation: ${m.search.length > 60 ? '${m.search.substring(0, 60)}…' : m.search}');
         print('');
       }
     }
