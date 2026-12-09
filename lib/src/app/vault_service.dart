@@ -812,7 +812,8 @@ class VaultService implements Lockable {
   // Test hook: expose the canary generator for the decoy-data sanitization
   // test (asserts no forbidden words leak into user-visible fields).
   // Delegated to CanaryService (god-class split).
-  static List<V4VaultEntry> generateCanariesForTest() => CanaryService.generate();
+  static List<V4VaultEntry> generateCanariesForTest() =>
+      CanaryService.generate();
 
   // UI-facing entry list excludes canaries (they are invisible to the user).
   static VaultData _toVaultData(List<V4VaultEntry> entries) {
